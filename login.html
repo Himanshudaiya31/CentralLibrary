@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login — PIET Central Library</title>
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/components.css">
+</head>
+<body class="login-page">
+  <div class="login-card">
+    <div class="login-logo">
+      <!-- Monogram Logo Placeholder (Replace with <img src="img/logo.png" alt="PIET Logo"> later) -->
+      <div class="logo-monogram" aria-label="PIET Logo">PIET</div>
+      <h2>PIET Central Library</h2>
+      <p class="tagline">Poornima Institute of Engineering & Technology, Jaipur</p>
+      <small class="text-gold">NAAC 'A' Grade Accredited | Affiliated to RTU</small>
+    </div>
+
+    <!-- Error message banner -->
+    <div id="login-error-msg" class="login-error" role="alert"></div>
+
+    <form id="login-form" novalidate>
+      <div class="form-group">
+        <label for="login-id">Student ID / Roll No. / Email</label>
+        <input 
+          type="text" 
+          id="login-id" 
+          class="form-control" 
+          placeholder="e.g. 22EPIT001 or email" 
+          required 
+          autocomplete="username"
+        >
+        <div id="id-error" class="form-error">Please enter your Student ID or institutional email.</div>
+      </div>
+
+      <div class="form-group">
+        <label for="login-password">Password</label>
+        <input 
+          type="password" 
+          id="login-password" 
+          class="form-control" 
+          placeholder="Enter your password" 
+          required 
+          autocomplete="current-password"
+        >
+        <div id="password-error" class="form-error">Please enter your password.</div>
+      </div>
+
+      <div class="form-group" style="margin-bottom: var(--space-lg);">
+        <button type="submit" class="btn btn-primary btn-block">Sign In</button>
+      </div>
+
+      <div class="login-links">
+        <a href="#" id="forgot-password-link">Forgot password?</a>
+        <a href="#" id="guest-login-link">Continue as guest →</a>
+      </div>
+    </form>
+
+    <div style="margin-top: var(--space-xl); padding-top: var(--space-md); border-top: 1px dashed var(--border); font-size: var(--text-xs); color: var(--text-light);">
+      <strong>Demo Credentials:</strong><br>
+      • Student: <code>22EPIT001</code> / <code>pass123</code><br>
+      • Student 2: <code>22EPIT042</code> / <code>pass123</code><br>
+      • Faculty: <code>FAC001</code> / <code>faculty123</code>
+    </div>
+  </div>
+
+  <!-- Scripts -->
+  <script src="js/data.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/search.js"></script>
+  <script src="js/main.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      // If already logged in, redirect to index.html
+      if (Auth.isLoggedIn()) {
+        window.location.href = 'index.html';
+        return;
+      }
+
+      Auth.initSampleBorrowedData();
+
+      const form = document.getElementById('login-form');
+      const errorBanner = document.getElementById('login-error-msg');
+      const idInput = document.getElementById('login-id');
+      const passInput = document.getElementById('login-password');
+      const idError = document.getElementById('id-error');
+      const passError = document.getElementById('password-error');
+
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        errorBanner.classList.remove('visible');
+        idError.classList.remove('visible');
+        passError.classList.remove('visible');
+        idInput.classList.remove('error');
+        passInput.classList.remove('error');
+
+        let isValid = true;
+        if (!idInput.value.trim()) {
+          idInput.classList.add('error');
+          idError.classList.add('visible');
+          isValid = false;
+        }
+        if (!passInput.value.trim()) {
+          passInput.classList.add('error');
+          passError.classList.add('visible');
+          isValid = false;
+        }
+
+        if (!isValid) return;
+
+        const result = Auth.login(idInput.value, passInput.value);
+        if (result.success) {
+          window.location.href = 'index.html';
+        } else {
+          errorBanner.textContent = result.message;
+          errorBanner.classList.add('visible');
+        }
+      });
+
+      // Guest Login
+      document.getElementById('guest-login-link').addEventListener('click', (e) => {
+        e.preventDefault();
+        Auth.loginAsGuest();
+        window.location.href = 'index.html';
+      });
+
+      // Forgot Password Modal
+      document.getElementById('forgot-password-link').addEventListener('click', (e) => {
+        e.preventDefault();
+        alert('Password Recovery:\nPlease contact the central library circulation desk or email library@poornima.org with your Student ID and college identity card.');
+      });
+    });
+  </script>
+</body>
+</html>

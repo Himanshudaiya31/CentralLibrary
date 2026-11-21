@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Book Catalog — PIET Central Library</title>
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/components.css">
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+
+  <!-- Sticky Site Header -->
+  <header id="site-header" class="site-header"></header>
+
+  <main id="main-content" class="page-body">
+    <div class="container">
+      <div class="flex items-center justify-between flex-wrap gap-md mb-lg">
+        <div>
+          <h1>Library Catalog</h1>
+          <p class="text-muted" style="margin: 0;">Explore engineering, technology, and applied sciences literature</p>
+        </div>
+        <div id="catalog-count" class="badge badge-gold" style="font-size: var(--text-sm); padding: var(--space-xs) var(--space-md);">Loading items...</div>
+      </div>
+
+      <!-- Filters & Control Bar -->
+      <div class="filters-bar" role="search" aria-label="Catalog filters">
+        <input 
+          type="text" 
+          id="catalog-search-input" 
+          placeholder="Search by title, author, ISBN..." 
+          style="flex: 2; min-width: 220px;"
+          aria-label="Filter catalog by search terms"
+        >
+
+        <select id="filter-dept" style="flex: 1.5; min-width: 180px;" aria-label="Filter by department">
+          <option value="all">All Departments</option>
+        </select>
+
+        <select id="filter-type" style="flex: 1; min-width: 130px;" aria-label="Filter by resource type">
+          <option value="all">All Types</option>
+          <option value="book">Print Books</option>
+          <option value="ebook">E-Books</option>
+        </select>
+
+        <select id="filter-availability" style="flex: 1; min-width: 140px;" aria-label="Filter by availability">
+          <option value="all">All Status</option>
+          <option value="available">Available Now</option>
+          <option value="checked-out">Checked Out</option>
+        </select>
+
+        <select id="filter-sort" style="flex: 1; min-width: 130px;" aria-label="Sort catalog">
+          <option value="relevance">Relevance</option>
+          <option value="title">Title (A-Z)</option>
+          <option value="author">Author (A-Z)</option>
+          <option value="year">Newest First</option>
+          <option value="year-asc">Oldest First</option>
+        </select>
+
+        <div class="view-toggle" role="group" aria-label="Catalog view style">
+          <button id="view-grid-btn" class="active" title="Grid View" aria-label="Switch to grid view">⊞</button>
+          <button id="view-list-btn" title="List View" aria-label="Switch to list view">☰</button>
+        </div>
+      </div>
+
+      <!-- Catalog Results Container -->
+      <div id="catalog-results" aria-live="polite"></div>
+
+      <!-- Pagination Container -->
+      <nav id="catalog-pagination" class="pagination" aria-label="Catalog pagination"></nav>
+    </div>
+  </main>
+
+  <!-- Book Detail Modal -->
+  <div id="book-detail-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="modal-book-title">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="modal-book-title">Book Details</h3>
+        <button id="book-detail-close" class="modal-close" aria-label="Close book details">✕</button>
+      </div>
+      <div id="book-detail-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Site Footer -->
+  <footer id="site-footer" class="site-footer"></footer>
+
+  <!-- Scripts -->
+  <script src="js/data.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/search.js"></script>
+  <script src="js/catalog.js"></script>
+  <script src="js/booking.js"></script>
+  <script src="js/chat.js"></script>
+  <script src="js/main.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      if (!Auth.requireAuth()) return;
+
+      Main.init();
+      Chat.init();
+      Catalog.init();
+
+      // Check URL parameters for search term
+      const urlParams = new URLSearchParams(window.location.search);
+      const queryParam = urlParams.get('q');
+      if (queryParam) {
+        const input = document.getElementById('catalog-search-input');
+        if (input) {
+          input.value = queryParam;
+          input.dispatchEvent(new Event('input'));
+        }
+      }
+    });
+  </script>
+</body>
+</html>

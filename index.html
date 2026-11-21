@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PIET Central Library — Home</title>
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/components.css">
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+
+  <!-- Sticky Site Header -->
+  <header id="site-header" class="site-header"></header>
+
+  <main id="main-content">
+    <!-- Hero Section with Prominent Catalog Search -->
+    <section class="hero">
+      <div class="hero-content">
+        <h1>Welcome to PIET Central Library</h1>
+        <p>Your gateway to academic excellence, digital repositories, research databases, and knowledge resources at Poornima Institute of Engineering & Technology.</p>
+        <div id="hero-search-container"></div>
+      </div>
+    </section>
+
+    <div class="page-body">
+      <div class="container">
+        <!-- Quick Access Section -->
+        <section class="mb-2xl" aria-labelledby="heading-quick-access">
+          <div class="section-title">
+            <h2 id="heading-quick-access">Quick Access Services</h2>
+            <p class="text-muted">Direct links to research tools, citation support, printing, and reference assistance</p>
+          </div>
+          <div id="quick-access"></div>
+        </section>
+
+        <!-- E-Resources / Digital Databases -->
+        <section id="e-resources" class="mb-2xl" aria-labelledby="heading-e-resources">
+          <div class="section-title">
+            <h2 id="heading-e-resources">Digital Databases & E-Resources</h2>
+            <p class="text-muted">Subscribed academic databases, e-journals, and open-access portals</p>
+          </div>
+          <div id="e-resources-grid" class="card-grid"></div>
+        </section>
+
+        <!-- Timings & Holidays -->
+        <section id="hours" class="mb-2xl" aria-labelledby="heading-hours">
+          <div class="section-title">
+            <h2 id="heading-hours">Library Hours & Schedule</h2>
+            <p class="text-muted">Operating timings across weekdays, weekends, and upcoming holiday closures</p>
+          </div>
+          <div class="card-grid-2">
+            <div class="card">
+              <div class="card-header">Weekly Operating Schedule</div>
+              <div class="card-body">
+                <div id="hours-table"></div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-header">Upcoming Holidays & Closures</div>
+              <div class="card-body">
+                <div id="holidays-list"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Staff Contact Directory & Feedback -->
+        <section id="contact" class="mb-2xl" aria-labelledby="heading-contact">
+          <div class="section-title">
+            <h2 id="heading-contact">Contact & Help Desk</h2>
+            <p class="text-muted">Meet the library staff and send us your inquiries, book recommendations, or feedback</p>
+          </div>
+          <div class="card-grid-2">
+            <div>
+              <h3 style="margin-bottom: var(--space-md);">Library Staff Directory</h3>
+              <div id="staff-directory" class="flex flex-col gap-md"></div>
+            </div>
+            <div>
+              <div class="card">
+                <div class="card-header">Ask a Librarian / Feedback Form</div>
+                <div class="card-body" id="feedback-form-container"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <!-- Site Footer -->
+  <footer id="site-footer" class="site-footer"></footer>
+
+  <!-- Scripts -->
+  <script src="js/data.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/search.js"></script>
+  <script src="js/booking.js"></script>
+  <script src="js/chat.js"></script>
+  <script src="js/main.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      // Require authentication
+      if (!Auth.requireAuth()) return;
+
+      // Common header, footer, toast & home page components
+      Main.init();
+      Main.initHomePage();
+      Chat.init();
+    });
+  </script>
+</body>
+</html>

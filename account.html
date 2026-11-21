@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Account — PIET Central Library</title>
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/components.css">
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+
+  <!-- Sticky Site Header -->
+  <header id="site-header" class="site-header"></header>
+
+  <main id="main-content" class="page-body">
+    <div class="container">
+      <div class="mb-lg">
+        <h1>Patron Account</h1>
+        <p class="text-muted" style="margin: 0;">Manage your active book loans, renewals, reservations, and borrowing requests</p>
+      </div>
+
+      <!-- Account Statistics Overview -->
+      <div id="account-stats" class="account-stats" aria-label="Account summary numbers"></div>
+
+      <!-- Currently Borrowed Books -->
+      <section class="card mb-xl">
+        <div class="card-header flex justify-between items-center">
+          <span>📚 Currently Borrowed Books</span>
+          <small class="text-muted">Overdue fine: ₹2/day</small>
+        </div>
+        <div class="card-body" id="borrowed-books"></div>
+      </section>
+
+      <!-- Active Reservations -->
+      <section class="card mb-xl">
+        <div class="card-header">
+          <span>🔔 Active Waitlist Reservations</span>
+        </div>
+        <div class="card-body" id="reservations-list"></div>
+      </section>
+
+      <div class="card-grid-2">
+        <!-- Borrowing Rules Policy Reference -->
+        <section class="card">
+          <div class="card-header">
+            <span>📋 Circulation & Borrowing Limits</span>
+          </div>
+          <div class="card-body" id="borrowing-rules"></div>
+        </section>
+
+        <!-- Book Request / Inter-Library Loan Form -->
+        <section class="card">
+          <div class="card-header">
+            <span>📖 Request a Book / Resource Acquisition</span>
+          </div>
+          <div class="card-body">
+            <form id="borrow-request-form" novalidate>
+              <div class="form-group">
+                <label for="req-title">Book Title *</label>
+                <input type="text" id="req-title" class="form-control" placeholder="e.g. Clean Code" required>
+              </div>
+              <div class="form-group">
+                <label for="req-author">Author / Edition</label>
+                <input type="text" id="req-author" class="form-control" placeholder="e.g. Robert C. Martin">
+              </div>
+              <div class="form-group">
+                <label for="req-reason">Academic Purpose / Subject</label>
+                <textarea id="req-reason" class="form-control" rows="3" placeholder="Why do you recommend or require this book?"></textarea>
+              </div>
+              <button type="submit" class="btn btn-primary btn-block">Submit Acquisition Request</button>
+            </form>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <!-- Site Footer -->
+  <footer id="site-footer" class="site-footer"></footer>
+
+  <!-- Scripts -->
+  <script src="js/data.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/search.js"></script>
+  <script src="js/account.js"></script>
+  <script src="js/booking.js"></script>
+  <script src="js/chat.js"></script>
+  <script src="js/main.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      if (!Auth.requireAuth()) return;
+
+      // Guest users cannot access full account management
+      if (Auth.isGuest()) {
+        alert('Guest accounts do not have active circulation records. Please log in with a student or faculty account.');
+        window.location.href = 'index.html';
+        return;
+      }
+
+      Main.init();
+      Chat.init();
+      Account.init();
+    });
+  </script>
+</body>
+</html>
