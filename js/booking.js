@@ -1,79 +1,93 @@
 /* ==========================================================================
-   PIET Central Library — Study Room Booking Module
-   Opens a booking modal, checks conflicts, and stores bookings.
+   PIET Central Library — Book-a-Book Request Module
+   Users pick a book, choose a pickup date and time, and submit a borrow
+   request that the Admin can review and approve.
    ========================================================================== */
 
 const Booking = (() => {
 
+  // Time slots are now managed by admin — read from localStorage via LibraryData
+  function getTimeSlots() {
+    return LibraryData.getTimeSlots();
+  }
+
   /* ------------------------------------------------------------------
-     Open the booking modal
+     Open the Book-a-Book modal
      ------------------------------------------------------------------ */
-  function openModal() {
+  function openModal(preselectedBookId) {
     if (Auth.isGuest()) {
-      if (window.Main) Main.showToast('Please log in to book a study room.', 'warning');
+      if (window.Main) Main.showToast('Please log in to request a book.', 'warning');
       return;
     }
 
-    let modal = document.getElementById('booking-modal');
-    if (!modal) {
-      modal = createModalElement();
-      document.body.appendChild(modal);
-    }
+    // Remove old modal if exists
+    document.getElementById('booking-modal')?.remove();
 
-    populateForm();
+    const modal = createModalElement();
+    document.body.appendChild(modal);
+    populateForm(preselectedBookId);
     modal.classList.add('active');
     document.body.style.overflow = 'hidden';
   }
 
   /* ------------------------------------------------------------------
-     Create the booking modal DOM element
+     Create the modal DOM
      ------------------------------------------------------------------ */
   function createModalElement() {
     const overlay = document.createElement('div');
     overlay.id = 'booking-modal';
     overlay.className = 'modal-overlay';
     overlay.setAttribute('role', 'dialog');
-    overlay.setAttribute('aria-label', 'Book a Study Room');
+    overlay.setAttribute('aria-label', 'Request to Borrow a Book');
 
     overlay.innerHTML = `
-      <div class="modal">
+      <div class="modal" style="max-width:520px">
         <div class="modal-header">
-          <h3>📅 Book a Study Room</h3>
+          <h3>📚 Request to Borrow a Book</h3>
           <button class="modal-close" aria-label="Close" id="booking-modal-close">✕</button>
         </div>
         <div class="modal-body">
+          <p class="text-muted" style="font-size:var(--text-sm);margin-bottom:var(--space-md)">
+            Select a book and choose your preferred pickup date & time slot.
+            The library admin will confirm your borrow request.
+          </p>
           <form id="booking-form">
             <div class="form-group">
-              <label for="booking-room">Select Room</label>
-              <select class="form-control" id="booking-room" required>
-                <option value="">— Choose a room —</option>
+              <label for="booking-book">Select Book *</label>
+              <select class="form-control" id="booking-book" required>
+                <option value="">— Choose a book —</option>
               </select>
             </div>
-            <div class="form-group">
-              <label for="booking-date">Date</label>
-              <input type="date" class="form-control" id="booking-date" required>
+            <div class="flex gap-sm" style="flex-wrap:wrap">
+              <div class="form-group" style="flex:1;min-width:150px">
+                <label for="booking-date">Pickup Date *</label>
+                <input type="date" class="form-control" id="booking-date" required>
+              </div>
+              <div class="form-group" style="flex:2;min-width:200px">
+                <label for="booking-slot">Pickup Time Slot *</label>
+                <select class="form-control" id="booking-slot" required>
+                  <option value="">— Choose a time —</option>
+                </select>
+              </div>
             </div>
             <div class="form-group">
-              <label for="booking-slot">Time Slot</label>
-              <select class="form-control" id="booking-slot" required>
-                <option value="">— Choose a time slot —</option>
-              </select>
+              <label for="booking-note">Note (optional)</label>
+              <input type="text" class="form-control" id="booking-note" placeholder="e.g. Need for exam preparation">
             </div>
             <div id="booking-conflict" class="form-error"></div>
-            <div id="booking-success" style="display:none;padding:var(--space-md);background:var(--success-light);color:var(--success);border-radius:var(--radius-md);margin-top:var(--space-md);text-align:center">
-              <strong>✅ Room booked successfully!</strong>
-              <p style="margin:var(--space-xs) 0 0;font-size:var(--text-sm)">Check your Account page for details.</p>
+            <div id="booking-success" style="display:none;padding:var(--space-md);background:#d1fae5;color:#065f46;border-radius:var(--radius-md);margin-top:var(--space-md);text-align:center">
+              <strong>✅ Borrow request submitted!</strong>
+              <p id="booking-success-text" style="margin:var(--space-xs) 0 0;font-size:var(--text-sm)"></p>
             </div>
           </form>
         </div>
         <div class="modal-footer" id="booking-footer">
           <button type="button" class="btn btn-outline" id="booking-cancel-btn">Cancel</button>
-          <button type="submit" class="btn btn-primary" id="booking-submit-btn">Book Room</button>
+          <button type="button" class="btn btn-primary" id="booking-submit-btn">📚 Submit Borrow Request</button>
         </div>
       </div>
     `;
 
-    /* Event listeners */
     overlay.querySelector('#booking-modal-close').addEventListener('click', closeModal);
     overlay.querySelector('#booking-cancel-btn').addEventListener('click', closeModal);
     overlay.querySelector('#booking-submit-btn').addEventListener('click', handleSubmit);
@@ -81,143 +95,146 @@ const Booking = (() => {
       if (e.target === overlay) closeModal();
     });
 
-    /* Check conflicts on change */
-    overlay.querySelector('#booking-room').addEventListener('change', checkConflict);
-    overlay.querySelector('#booking-date').addEventListener('change', checkConflict);
-    overlay.querySelector('#booking-slot').addEventListener('change', checkConflict);
-
     return overlay;
   }
 
   /* ------------------------------------------------------------------
      Populate form dropdowns
      ------------------------------------------------------------------ */
-  function populateForm() {
-    /* Rooms */
-    const roomSelect = document.getElementById('booking-room');
-    if (roomSelect) {
-      roomSelect.innerHTML = '<option value="">— Choose a room —</option>';
-      LibraryData.studyRooms.forEach(room => {
-        const opt = document.createElement('option');
-        opt.value = room.id;
-        opt.textContent = `${room.name} (${room.floor}, ${room.capacity} seats)`;
-        roomSelect.appendChild(opt);
-      });
+  function populateForm(preselectedBookId) {
+    // Books dropdown — only physical available books
+    const bookSelect = document.getElementById('booking-book');
+    if (bookSelect) {
+      bookSelect.innerHTML = '<option value="">— Choose a book —</option>';
+      const books = LibraryData.getBooks ? LibraryData.getBooks() : LibraryData.books;
+      books
+        .filter(b => b.type !== 'ebook')
+        .forEach(book => {
+          const opt = document.createElement('option');
+          opt.value = book.id;
+          const availText = book.available > 0 ? `✓ ${book.available} available` : '✗ Checked Out';
+          opt.textContent = `${book.title} — ${book.author} [${availText}]`;
+          if (book.available <= 0) opt.disabled = true;
+          if (book.id === preselectedBookId && book.available > 0) opt.selected = true;
+          bookSelect.appendChild(opt);
+        });
     }
 
-    /* Time slots */
+    // Time slots (dynamically loaded from admin-managed localStorage)
     const slotSelect = document.getElementById('booking-slot');
     if (slotSelect) {
-      slotSelect.innerHTML = '<option value="">— Choose a time slot —</option>';
-      LibraryData.timeSlots.forEach(slot => {
-        const opt = document.createElement('option');
-        opt.value = slot;
-        opt.textContent = slot;
-        slotSelect.appendChild(opt);
-      });
+      const slots = getTimeSlots();
+      if (slots.length === 0) {
+        slotSelect.innerHTML = '<option value="">No pickup slots configured by Admin</option>';
+      } else {
+        slotSelect.innerHTML = '<option value="">— Choose a time —</option>';
+        slots.forEach(slot => {
+          const opt = document.createElement('option');
+          opt.value = slot;
+          opt.textContent = slot;
+          slotSelect.appendChild(opt);
+        });
+      }
     }
 
-    /* Set min date to today */
+    // Date: today onwards
     const dateInput = document.getElementById('booking-date');
     if (dateInput) {
       dateInput.min = new Date().toISOString().split('T')[0];
       dateInput.value = new Date().toISOString().split('T')[0];
     }
 
-    /* Reset state */
-    document.getElementById('booking-conflict')?.classList.remove('visible');
+    // Reset state
+    const conflictEl = document.getElementById('booking-conflict');
+    if (conflictEl) conflictEl.classList.remove('visible');
     const successEl = document.getElementById('booking-success');
     if (successEl) successEl.style.display = 'none';
   }
 
   /* ------------------------------------------------------------------
-     Check for booking conflicts
-     ------------------------------------------------------------------ */
-  function checkConflict() {
-    const room = document.getElementById('booking-room')?.value;
-    const date = document.getElementById('booking-date')?.value;
-    const slot = document.getElementById('booking-slot')?.value;
-    const conflictEl = document.getElementById('booking-conflict');
-
-    if (!room || !date || !slot || !conflictEl) return;
-
-    const bookings = JSON.parse(localStorage.getItem('piet_bookings') || '[]');
-    const hasConflict = bookings.some(
-      b => b.roomId === room && b.date === date && b.timeSlot === slot
-    );
-
-    if (hasConflict) {
-      conflictEl.textContent = '⚠️ This room is already booked for the selected date and time. Please choose a different slot.';
-      conflictEl.classList.add('visible');
-      document.getElementById('booking-submit-btn').disabled = true;
-    } else {
-      conflictEl.classList.remove('visible');
-      document.getElementById('booking-submit-btn').disabled = false;
-    }
-  }
-
-  /* ------------------------------------------------------------------
      Handle form submission
      ------------------------------------------------------------------ */
-  function handleSubmit(e) {
-    e.preventDefault();
-
-    const room = document.getElementById('booking-room')?.value;
+  function handleSubmit() {
+    const bookId = document.getElementById('booking-book')?.value;
     const date = document.getElementById('booking-date')?.value;
     const slot = document.getElementById('booking-slot')?.value;
+    const note = document.getElementById('booking-note')?.value?.trim() || '';
+    const conflictEl = document.getElementById('booking-conflict');
+    const user = Auth.getCurrentUser();
 
-    if (!room || !date || !slot) {
-      const conflictEl = document.getElementById('booking-conflict');
+    // Validation
+    if (!bookId || !date || !slot) {
       if (conflictEl) {
-        conflictEl.textContent = 'Please fill in all fields.';
+        conflictEl.textContent = '⚠️ Please select a book, date, and time slot.';
         conflictEl.classList.add('visible');
       }
       return;
     }
 
-    /* Check conflict again */
-    const bookings = JSON.parse(localStorage.getItem('piet_bookings') || '[]');
-    if (bookings.some(b => b.roomId === room && b.date === date && b.timeSlot === slot)) {
+    if (conflictEl) conflictEl.classList.remove('visible');
+
+    const books = LibraryData.getBooks ? LibraryData.getBooks() : LibraryData.books;
+    const book = books.find(b => b.id === bookId);
+
+    // Save borrow request to localStorage (admin reads this live)
+    const borrowRequests = JSON.parse(localStorage.getItem('piet_borrow_requests') || '[]');
+    const duplicate = borrowRequests.find(
+      r => r.userId === (user ? user.id : 'PATRON') && r.bookId === bookId && r.status === 'pending'
+    );
+    if (duplicate) {
+      if (conflictEl) {
+        conflictEl.textContent = '⚠️ You already have a pending borrow request for this book.';
+        conflictEl.classList.add('visible');
+      }
       return;
     }
 
-    const user = Auth.getCurrentUser();
-    bookings.push({
-      roomId: room,
-      userId: user.id,
-      date,
-      timeSlot: slot,
-      confirmed: true,
-      bookedAt: new Date().toISOString()
-    });
+    const newRequest = {
+      id: 'BRW-' + Date.now().toString().slice(-6),
+      bookId,
+      bookTitle: book ? book.title : bookId,
+      bookAuthor: book ? book.author : '',
+      userId: user ? user.id : 'PATRON',
+      userName: user ? user.name : 'Library Patron',
+      userRole: user ? user.role : 'student',
+      userDepartment: user ? (user.department || '') : '',
+      pickupDate: date,
+      pickupSlot: slot,
+      note,
+      requestedAt: new Date().toISOString(),
+      status: 'pending' // pending | confirmed | rejected
+    };
 
-    localStorage.setItem('piet_bookings', JSON.stringify(bookings));
+    borrowRequests.unshift(newRequest);
+    localStorage.setItem('piet_borrow_requests', JSON.stringify(borrowRequests));
 
-    /* Show success */
+    // Show success
     const successEl = document.getElementById('booking-success');
-    if (successEl) {
-      const roomData = LibraryData.studyRooms.find(r => r.id === room);
-      successEl.querySelector('p').textContent =
-        `${roomData?.name} on ${new Date(date).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short' })} at ${slot}`;
+    const successText = document.getElementById('booking-success-text');
+    if (successEl && successText) {
+      const formattedDate = new Date(date + 'T00:00:00').toLocaleDateString('en-IN', {
+        weekday: 'long', day: 'numeric', month: 'short', year: 'numeric'
+      });
+      successText.textContent = `"${book ? book.title : bookId}" requested by ${newRequest.userName} for pickup on ${formattedDate} at ${slot}.`;
       successEl.style.display = 'block';
     }
 
     document.getElementById('booking-footer').style.display = 'none';
 
-    if (window.Main) Main.showToast('Study room booked successfully!', 'success');
+    if (window.Main) Main.showToast('Borrow request submitted! Admin will see it live.', 'success');
+    if (window.Account && typeof Account.init === 'function') Account.init();
 
     setTimeout(closeModal, 3000);
   }
 
   /* ------------------------------------------------------------------
-     Close the booking modal
+     Close the modal
      ------------------------------------------------------------------ */
   function closeModal() {
     const modal = document.getElementById('booking-modal');
     if (modal) {
       modal.classList.remove('active');
       document.body.style.overflow = '';
-      /* Reset footer visibility */
       const footer = document.getElementById('booking-footer');
       if (footer) footer.style.display = 'flex';
     }

@@ -19,6 +19,15 @@ const LibraryData = {
       semester: 6
     },
     {
+      id: 'ADMIN001',
+      name: 'Central Library Admin',
+      email: 'admin@poornima.org',
+      password: 'admin123',
+      role: 'admin',
+      department: 'Central Library Administration',
+      semester: null
+    },
+    {
       id: '22EPIT042',
       name: 'Priya Meena',
       email: 'priya.meena@poornima.org',
@@ -627,7 +636,7 @@ const LibraryData = {
     { name: 'Springer Link', url: 'https://link.springer.com/',           icon: '📚', desc: 'e-Books, journals, and reference works across STEM disciplines.' },
     { name: 'NPTEL',         url: 'https://nptel.ac.in/',                 icon: '🎓', desc: 'Free online courses and lectures by IITs and IISc.' },
     { name: 'DELNET',        url: 'https://delnet.in/',                   icon: '🔗', desc: 'Library network for inter-library loan and resource sharing.' },
-    { name: 'J-Gate',        url: 'https://jgate.informindia.co.in/',     icon: '🔍', desc: 'e-Journal gateway providing access to millions of journal articles.' },
+    { name: 'J-GATE',        url: 'https://jgate.informindia.co.in/',     icon: '🔍', desc: 'e-Journal gateway providing access to millions of journal articles.' },
     { name: 'NDL India',     url: 'https://ndl.iitkgp.ac.in/',           icon: '🏛️', desc: 'National Digital Library — open access academic content.' },
     { name: 'Google Scholar',url: 'https://scholar.google.com/',          icon: '🔎', desc: 'Broadly search scholarly literature across disciplines.' },
     { name: 'SWAYAM',        url: 'https://swayam.gov.in/',              icon: '💡', desc: 'Free online courses by Government of India — UGC credit-linked.' }
@@ -653,16 +662,201 @@ const LibraryData = {
     'hi':          'Hi there! How can I assist you with the library?',
     'hours':       'The library is open Mon–Fri 8 AM – 9 PM, Sat 9 AM – 5 PM, and Sun 10 AM – 4 PM.',
     'timing':      'The library is open Mon–Fri 8 AM – 9 PM, Sat 9 AM – 5 PM, and Sun 10 AM – 4 PM.',
-    'borrow':      'Students can borrow up to 3 books for 14 days. Faculty can borrow up to 8 books for 30 days. You can renew up to 2 times.',
+    'borrow':      'Students can borrow up to 3 books for 14 days. Faculty can borrow up to 8 books for 30 days. You can use the "📚 Request a Book" button in the top bar or borrow from the Catalog.',
+    'book':        'Click "📚 Request a Book" in the top bar or visit the Catalog to borrow or schedule a pickup for any available book.',
     'renew':       'You can renew a book up to 2 times from your Account page, as long as it isn\'t reserved by someone else.',
     'fine':        'The overdue fine is ₹2 per day per book. Please return books on time to avoid fines.',
     'wifi':        'Free Wi-Fi is available throughout the library. Connect to "PIET-Library" and log in with your student ID.',
     'print':       'Printing and scanning services are available at the ground floor help desk. ₹2/page for B&W, ₹10/page for color.',
-    'room':        'You can book a study room from the "Book Study Room" button in the navigation bar or on the homepage.',
+    'room':        'Use the "📚 Request a Book" button in the top navigation bar to schedule a book pickup date and time slot.',
     'contact':     'You can reach the librarian at librarian@poornima.org or call +91-141-XXXXXXX.',
-    'database':    'We provide access to IEEE Xplore, Springer, NPTEL, DELNET, J-Gate, NDL India, and more. Check the E-Resources section.',
-    'help':        'I can help with: library hours, borrowing rules, renewals, fines, Wi-Fi, printing, study rooms, contacts, and databases. Just ask!',
+    'database':    'We provide access to IEEE Xplore, Springer, NPTEL, DELNET, J-GATE, NDL India, and more. Check the E-Resources section.',
+    'help':        'I can help with: library hours, borrowing rules, book requests, renewals, fines, Wi-Fi, printing, contacts, and databases. Just ask!',
     'default':     'I\'m a simple automated assistant. For detailed queries, please contact the librarian at librarian@poornima.org or visit the help desk.'
+  },
+
+  /* Dynamic helpers backed by localStorage */
+  getHolidays: function() {
+    try {
+      const stored = localStorage.getItem('piet_holidays');
+      if (stored) return JSON.parse(stored);
+    } catch (e) {}
+    return this.holidays;
+  },
+
+  saveHolidays: function(list) {
+    localStorage.setItem('piet_holidays', JSON.stringify(list));
+  },
+
+  getBookRequests: function() {
+    try {
+      const stored = localStorage.getItem('piet_book_requests');
+      if (stored) return JSON.parse(stored);
+    } catch (e) {}
+    return [];
+  },
+
+  saveBookRequests: function(reqs) {
+    localStorage.setItem('piet_book_requests', JSON.stringify(reqs));
+  },
+
+  getBooks: function() {
+    try {
+      const stored = localStorage.getItem('piet_books');
+      if (stored) return JSON.parse(stored);
+    } catch (e) {}
+    return this.books;
+  },
+
+  saveBooks: function(books) {
+    localStorage.setItem('piet_books', JSON.stringify(books));
+  },
+
+  /* Default pickup time slots (admin can edit these) */
+  defaultTimeSlots: [
+    '09:00 AM – 10:00 AM',
+    '10:00 AM – 11:00 AM',
+    '11:00 AM – 12:00 PM',
+    '12:00 PM – 01:00 PM',
+    '02:00 PM – 03:00 PM',
+    '03:00 PM – 04:00 PM',
+    '04:00 PM – 05:00 PM',
+    '05:00 PM – 06:00 PM'
+  ],
+
+  getTimeSlots: function() {
+    try {
+      const stored = localStorage.getItem('piet_time_slots');
+      if (stored) return JSON.parse(stored);
+    } catch (e) {}
+    return this.defaultTimeSlots;
+  },
+
+  saveTimeSlots: function(slots) {
+    localStorage.setItem('piet_time_slots', JSON.stringify(slots));
+  },
+
+  /* 32-hour retention window for accepted/rejected request history */
+  HISTORY_RETENTION_MS: 32 * 60 * 60 * 1000,
+
+  _filterActiveRequests: function(list) {
+    const now = Date.now();
+    const limit = this.HISTORY_RETENTION_MS;
+    return list.filter(item => {
+      if (!item || item.status === 'pending') return true;
+      if (!item.resolvedAt) return false;
+      const age = now - new Date(item.resolvedAt).getTime();
+      return age >= 0 && age < limit;
+    });
+  },
+
+  purgeExpiredHistory: function() {
+    try {
+      const borrowReqs = JSON.parse(localStorage.getItem('piet_borrow_requests') || '[]');
+      const filteredBorrow = this._filterActiveRequests(borrowReqs);
+      if (filteredBorrow.length !== borrowReqs.length) {
+        localStorage.setItem('piet_borrow_requests', JSON.stringify(filteredBorrow));
+      }
+    } catch {}
+
+    try {
+      const bookReqs = this.getBookRequests();
+      const filteredBooks = this._filterActiveRequests(bookReqs);
+      if (filteredBooks.length !== bookReqs.length) {
+        this.saveBookRequests(filteredBooks);
+      }
+    } catch {}
+  },
+
+  formatRemainingTime: function(resolvedAt) {
+    if (!resolvedAt) return 'Auto-clears in 32h';
+    const remaining = this.HISTORY_RETENTION_MS - (Date.now() - new Date(resolvedAt).getTime());
+    if (remaining <= 60000) return 'Clearing soon';
+    const totalMins = Math.floor(remaining / 60000);
+    const hrs = Math.floor(totalMins / 60);
+    const mins = totalMins % 60;
+    return `Clears in ${hrs}h ${mins}m`;
+  },
+
+  /* Compute active loan metrics: borrowers per book, days left, late status & fines */
+  getLoanAnalytics: function() {
+    const borrowed = JSON.parse(localStorage.getItem('piet_borrowed') || '[]');
+    const books = this.getBooks();
+    const finePerDay = (this.borrowingRules && this.borrowingRules.finePerDay) || 2;
+
+    const todayStr = new Date().toISOString().split('T')[0];
+    const todayMs = new Date(`${todayStr}T00:00:00`).getTime();
+    const dayMs = 24 * 60 * 60 * 1000;
+
+    // Group borrowers by bookId
+    const byBook = {};
+    borrowed.forEach(item => {
+      if (!byBook[item.bookId]) byBook[item.bookId] = [];
+      const user = this.users.find(u => u.id === item.userId);
+      byBook[item.bookId].push(item.userName || (user ? user.name : item.userId));
+    });
+
+    const enrichedLoans = borrowed.map((item, idx) => {
+      const book = books.find(b => b.id === item.bookId);
+      const user = this.users.find(u => u.id === item.userId);
+      const patronName = item.userName || (user ? user.name : item.userId);
+      const patronRole = item.userRole || (user ? user.role : '');
+      const bookTitle = item.bookTitle || (book ? book.title : item.bookId);
+
+      const dueNorm = /^\d{4}-\d{2}-\d{2}$/.test(item.dueDate) ? `${item.dueDate}T00:00:00` : item.dueDate;
+      const dueMs = new Date(dueNorm).getTime();
+      const diffDays = Math.round((dueMs - todayMs) / dayMs);
+
+      const daysLeft = diffDays > 0 ? diffDays : 0;
+      const lateDays = diffDays < 0 ? Math.abs(diffDays) : 0;
+      const fine = lateDays * finePerDay;
+
+      return {
+        index: idx,
+        ...item,
+        bookTitle,
+        patronName,
+        patronRole,
+        copies: book ? book.copies : 1,
+        available: book ? book.available : 0,
+        borrowersForBook: (byBook[item.bookId] || []).length,
+        diffDays,
+        daysLeft,
+        lateDays,
+        isLate: lateDays > 0,
+        isDueToday: diffDays === 0,
+        fine
+      };
+    });
+
+    const bookSummaries = Object.keys(byBook).map(bookId => {
+      const book = books.find(b => b.id === bookId);
+      const sample = enrichedLoans.find(l => l.bookId === bookId);
+      return {
+        bookId,
+        bookTitle: sample ? sample.bookTitle : bookId,
+        studentCount: byBook[bookId].length,
+        borrowers: byBook[bookId],
+        copies: book ? book.copies : 1,
+        available: book ? book.available : 0
+      };
+    });
+
+    const lateLoans = enrichedLoans.filter(l => l.isLate);
+    const totalFine = lateLoans.reduce((sum, l) => sum + l.fine, 0);
+    const uniqueStudents = new Set(enrichedLoans.map(l => l.userId)).size;
+    const lateStudents = new Set(lateLoans.map(l => l.userId)).size;
+
+    return {
+      loans: enrichedLoans,
+      bookSummaries,
+      lateLoans,
+      totalLoans: enrichedLoans.length,
+      uniqueStudents,
+      lateStudents,
+      totalFine,
+      finePerDay
+    };
   }
 };
 

@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Login — PIET Central Library</title>
+  <link rel="icon" href="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRWFd2VyyJKy5mLwyPygCW4X-0bZ1E_cBeBLq3E2naqDbXhMZfeDEmi2Dk&s=10">
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/layout.css">
   <link rel="stylesheet" href="css/components.css">
@@ -11,8 +12,9 @@
 <body class="login-page">
   <div class="login-card">
     <div class="login-logo">
-      <!-- Monogram Logo Placeholder (Replace with <img src="img/logo.png" alt="PIET Logo"> later) -->
-      <div class="logo-monogram" aria-label="PIET Logo">PIET</div>
+      <div class="logo-monogram" aria-label="PIET Logo">
+        <img src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRWFd2VyyJKy5mLwyPygCW4X-0bZ1E_cBeBLq3E2naqDbXhMZfeDEmi2Dk&s=10" alt="PIET Logo">
+      </div>
       <h2>PIET Central Library</h2>
       <p class="tagline">Poornima Institute of Engineering & Technology, Jaipur</p>
       <small class="text-gold">NAAC 'A' Grade Accredited | Affiliated to RTU</small>
@@ -23,16 +25,16 @@
 
     <form id="login-form" novalidate>
       <div class="form-group">
-        <label for="login-id">Student ID / Roll No. / Email</label>
+        <label for="login-id">ID / Institutional Email</label>
         <input 
           type="text" 
           id="login-id" 
           class="form-control" 
-          placeholder="e.g. 22EPIT001 or email" 
+          placeholder="e.g. 22EPIT001, FAC001, or admin@poornima.org" 
           required 
           autocomplete="username"
         >
-        <div id="id-error" class="form-error">Please enter your Student ID or institutional email.</div>
+        <div id="id-error" class="form-error">Please enter your ID or institutional email.</div>
       </div>
 
       <div class="form-group">
@@ -58,11 +60,13 @@
       </div>
     </form>
 
+    <!-- Demo Credentials Reference -->
     <div style="margin-top: var(--space-xl); padding-top: var(--space-md); border-top: 1px dashed var(--border); font-size: var(--text-xs); color: var(--text-light);">
-      <strong>Demo Credentials:</strong><br>
-      • Student: <code>22EPIT001</code> / <code>pass123</code><br>
-      • Student 2: <code>22EPIT042</code> / <code>pass123</code><br>
-      • Faculty: <code>FAC001</code> / <code>faculty123</code>
+      <strong>Demo Identities:</strong><br>
+      • <strong>Student:</strong> <code>22EPIT001</code> / <code>pass123</code><br>
+      • <strong>Student 2:</strong> <code>22EPIT042</code> / <code>pass123</code><br>
+      • <strong>Faculty:</strong> <code>FAC001</code> / <code>faculty123</code><br>
+      • <strong style="color:#b45309">Admin:</strong> <code>admin@poornima.org</code> (or <code>ADMIN001</code>) / <code>admin123</code>
     </div>
   </div>
 
@@ -73,9 +77,10 @@
   <script src="js/main.js"></script>
   <script>
     document.addEventListener('DOMContentLoaded', () => {
-      // If already logged in, redirect to index.html
+      // If already logged in, route by identity role
       if (Auth.isLoggedIn()) {
-        window.location.href = 'index.html';
+        const session = Auth.getSession();
+        window.location.href = (session && session.role === 'admin') ? 'admin.html' : 'index.html';
         return;
       }
 
@@ -112,7 +117,8 @@
 
         const result = Auth.login(idInput.value, passInput.value);
         if (result.success) {
-          window.location.href = 'index.html';
+          // Route automatically based on user identity role
+          window.location.href = result.user.role === 'admin' ? 'admin.html' : 'index.html';
         } else {
           errorBanner.textContent = result.message;
           errorBanner.classList.add('visible');
@@ -129,7 +135,7 @@
       // Forgot Password Modal
       document.getElementById('forgot-password-link').addEventListener('click', (e) => {
         e.preventDefault();
-        alert('Password Recovery:\nPlease contact the central library circulation desk or email library@poornima.org with your Student ID and college identity card.');
+        alert('Password Recovery:\nPlease contact the central library circulation desk or email library@poornima.org with your ID and college identity card.');
       });
     });
   </script>

@@ -14,7 +14,7 @@ const Catalog = (() => {
      Initialize the catalog page (called from catalog.html)
      ------------------------------------------------------------------ */
   function init() {
-    filteredBooks = [...LibraryData.books];
+    filteredBooks = [...(LibraryData.getBooks ? LibraryData.getBooks() : LibraryData.books)];
 
     /* Populate department filter dropdown */
     const deptSelect = document.getElementById('filter-dept');
@@ -46,6 +46,13 @@ const Catalog = (() => {
 
     /* Initial render */
     applyFilters();
+
+    /* Live sync across tabs when admin adds books, approves loans, or accepts returns */
+    window.addEventListener('storage', (e) => {
+      if (e.key === 'piet_books' || e.key === 'piet_borrowed') {
+        applyFilters();
+      }
+    });
   }
 
   /* ------------------------------------------------------------------
@@ -210,7 +217,8 @@ const Catalog = (() => {
      Open the book detail modal
      ------------------------------------------------------------------ */
   function openBookDetail(bookId) {
-    const book = LibraryData.books.find(b => b.id === bookId);
+    const books = LibraryData.getBooks ? LibraryData.getBooks() : LibraryData.books;
+    const book = books.find(b => b.id === bookId);
     if (!book) return;
 
     const modal = document.getElementById('book-detail-modal');
@@ -220,23 +228,29 @@ const Catalog = (() => {
     const isEbook = book.type === 'ebook';
     const isAvailable = book.available > 0;
     const isGuest = Auth.isGuest();
+    const isAdmin = Auth.isAdmin();
 
     let actions = '';
     if (isGuest) {
       actions = '<p class="text-muted" style="font-size:var(--text-sm)">Log in to borrow or reserve books.</p>';
+    } else if (isAdmin) {
+      actions = '<a href="admin.html" class="btn btn-gold">🛡️ Manage Loans & Inventory in Admin Panel</a>';
     } else if (isEbook) {
       actions = '<button class="btn btn-teal" onclick="Catalog.readOnline(\'' + book.id + '\')">📖 Read Online</button>';
     } else if (isAvailable) {
-      actions = '<button class="btn btn-primary" onclick="Catalog.borrowBook(\'' + book.id + '\')">📚 Borrow This Book</button>';
+      actions = `
+        <button class="btn btn-primary" onclick="Catalog.borrowBook('${book.id}')">📚 Borrow This Book</button>
+        <button class="btn btn-gold" onclick="Catalog.closeBookDetail(); Booking.openModal('${book.id}')">📅 Request Pickup Date & Time</button>
+      `;
     } else {
       actions = '<button class="btn btn-gold" onclick="Catalog.reserveBook(\'' + book.id + '\')">🔔 Reserve (Waitlist)</button>';
     }
 
     body.innerHTML = `
-      <div class="book-cover dept-${book.deptCode}" style="aspect-ratio:3/1;border-radius:var(--radius-md);margin-bottom:var(--space-lg)">
+      <div class="book-cover dept-${book.deptCode}" style="height:140px;border-radius:var(--radius-md);margin-bottom:var(--space-lg)">
         <div class="book-cover-title" style="font-size:var(--text-lg)">${Search.escapeHtml(book.title)}</div>
       </div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:var(--space-sm);margin-bottom:var(--space-md)">
+      <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(200px, 1fr));gap:var(--space-sm);margin-bottom:var(--space-md)">
         <div><strong>Author:</strong><br>${Search.escapeHtml(book.author)}</div>
         <div><strong>ISBN:</strong><br>${book.isbn}</div>
         <div><strong>Year:</strong><br>${book.year}</div>
@@ -264,11 +278,17 @@ const Catalog = (() => {
   }
 
   /* ------------------------------------------------------------------
-     Borrow a book — add to borrowed list in localStorage
+     Borrow a book — add to borrowed list in localStorage & persist inventory
      ------------------------------------------------------------------ */
   function borrowBook(bookId) {
     const user = Auth.getCurrentUser();
     if (!user || user.role === 'guest') return showToast('Please log in to borrow books.', 'error');
+
+    const books = LibraryData.getBooks ? [...LibraryData.getBooks()] : [...LibraryData.books];
+    const book = books.find(b => b.id === bookId);
+    if (!book || book.available <= 0) {
+      return showToast('Sorry, no copies of this book are currently available.', 'warning');
+    }
 
     const borrowed = JSON.parse(localStorage.getItem('piet_borrowed') || '[]');
     const rules = LibraryData.borrowingRules;
@@ -283,30 +303,35 @@ const Catalog = (() => {
       return showToast('You already have this book borrowed.', 'warning');
     }
 
+    const now = new Date();
     const loanDays = user.role === 'faculty' ? rules.loanDaysFaculty : rules.loanDaysStudent;
-    const dueDate = new Date();
+    const dueDate = new Date(now);
     dueDate.setDate(dueDate.getDate() + loanDays);
 
-    borrowed.push({
+    borrowed.unshift({
       bookId,
+      bookTitle: book.title,
+      bookAuthor: book.author,
       userId: user.id,
-      borrowDate: new Date().toISOString().split('T')[0],
+      userName: user.name,
+      userRole: user.role,
+      borrowDate: now.toISOString().split('T')[0],
+      borrowTime: now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }),
       dueDate: dueDate.toISOString().split('T')[0],
-      renewals: 0
+      renewals: 0,
+      liveRecord: true
     });
 
     localStorage.setItem('piet_borrowed', JSON.stringify(borrowed));
 
-    /* Update availability in memory */
-    const book = LibraryData.books.find(b => b.id === bookId);
-    if (book && book.available > 0) {
-      book.available--;
-      if (book.available === 0) book.status = 'checked-out';
-    }
+    /* Update availability and persist to localStorage */
+    book.available = Math.max(0, book.available - 1);
+    if (book.available === 0) book.status = 'checked-out';
+    if (LibraryData.saveBooks) LibraryData.saveBooks(books);
 
     closeBookDetail();
-    showToast(`"${book.title}" has been borrowed successfully! Due: ${dueDate.toLocaleDateString('en-IN')}`, 'success');
-    render();
+    showToast(`"${book.title}" borrowed by ${user.name}! Due: ${dueDate.toLocaleDateString('en-IN')}`, 'success');
+    applyFilters();
   }
 
   /* ------------------------------------------------------------------
@@ -316,21 +341,27 @@ const Catalog = (() => {
     const user = Auth.getCurrentUser();
     if (!user || user.role === 'guest') return showToast('Please log in to reserve books.', 'error');
 
+    const books = LibraryData.getBooks ? LibraryData.getBooks() : LibraryData.books;
+    const book = books.find(b => b.id === bookId);
+    if (!book) return;
+
     const reservations = JSON.parse(localStorage.getItem('piet_reservations') || '[]');
 
     if (reservations.some(r => r.bookId === bookId && r.userId === user.id)) {
       return showToast('You already have a reservation for this book.', 'warning');
     }
 
-    reservations.push({
+    reservations.unshift({
       bookId,
+      bookTitle: book.title,
       userId: user.id,
-      reserveDate: new Date().toISOString().split('T')[0]
+      userName: user.name,
+      reserveDate: new Date().toISOString().split('T')[0],
+      liveRecord: true
     });
 
     localStorage.setItem('piet_reservations', JSON.stringify(reservations));
 
-    const book = LibraryData.books.find(b => b.id === bookId);
     closeBookDetail();
     showToast(`You have been added to the waitlist for "${book.title}".`, 'success');
   }
@@ -339,9 +370,10 @@ const Catalog = (() => {
      Read online (e-book) — just show a toast since there's no real link
      ------------------------------------------------------------------ */
   function readOnline(bookId) {
-    const book = LibraryData.books.find(b => b.id === bookId);
+    const books = LibraryData.getBooks ? LibraryData.getBooks() : LibraryData.books;
+    const book = books.find(b => b.id === bookId);
     closeBookDetail();
-    showToast(`Opening "${book.title}" in the e-reader... (placeholder)`, 'success');
+    showToast(`Opening "${book ? book.title : bookId}" in the e-reader... (placeholder)`, 'success');
   }
 
   /* ------------------------------------------------------------------

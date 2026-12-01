@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Panel — PIET Central Library</title>
+  <link rel="icon" href="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRWFd2VyyJKy5mLwyPygCW4X-0bZ1E_cBeBLq3E2naqDbXhMZfeDEmi2Dk&s=10">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/components.css">
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+
+  <!-- Sticky Site Header -->
+  <header id="site-header" class="site-header"></header>
+
+  <main id="main-content" class="page-body">
+    <div class="container">
+      <!-- Page Title -->
+      <div class="flex justify-between items-center mb-lg" style="flex-wrap:wrap;gap:var(--space-md)">
+        <div>
+          <span class="badge badge-warning" style="margin-bottom:6px">🛡️ ADMINISTRATOR PANEL</span>
+          <h1 style="margin:0">Library Administration & Management</h1>
+          <p class="text-muted" style="margin:0">Manage holiday closures, accept book requests, process returns, and update catalog inventory</p>
+        </div>
+        <div class="flex gap-sm" style="flex-wrap:wrap">
+          <a href="index.html" class="btn btn-outline">🌐 View Patron Site</a>
+          <a href="catalog.html" class="btn btn-primary">📚 Browse Catalog</a>
+          <a href="account.html" class="btn btn-outline">👤 My Account</a>
+          <button type="button" class="btn btn-danger" onclick="Auth.logout()">🚪 Logout</button>
+        </div>
+      </div>
+
+      <!-- Admin Overview Stats -->
+      <div id="admin-stats" class="account-stats" aria-label="Admin dashboard metrics"></div>
+
+      <!-- 1. Book Borrow Requests (from "Request a Book" button on user site) -->
+      <section class="card mb-xl" aria-labelledby="heading-borrow-requests">
+        <div class="card-header flex justify-between items-center" style="flex-wrap:wrap;gap:var(--space-sm)">
+          <div>
+            <span id="heading-borrow-requests">📚 Live Book Borrow Requests (Student Pickup Bookings)</span><br>
+            <small class="text-muted">Accepted &amp; rejected history auto-deletes after 32 hours</small>
+          </div>
+          <div class="flex gap-xs" id="borrow-filter-btns">
+            <button class="btn btn-sm btn-primary" data-filter="all">All</button>
+            <button class="btn btn-sm btn-outline" data-filter="pending">⏳ Pending</button>
+            <button class="btn btn-sm btn-outline" data-filter="confirmed">✅ Confirmed</button>
+            <button class="btn btn-sm btn-outline" data-filter="rejected">✕ Rejected</button>
+          </div>
+        </div>
+        <div class="card-body" id="admin-borrow-requests-container"></div>
+      </section>
+
+      <!-- 2. Active Loans (Books Taken by Users) & Return Acceptance -->
+      <section class="card mb-xl" aria-labelledby="heading-circulation">
+        <div class="card-header flex justify-between items-center" style="flex-wrap:wrap;gap:var(--space-sm)">
+          <span id="heading-circulation">🔄 Live Books Taken (Active Loans &amp; Return Acceptance)</span>
+          <small class="text-muted">Shows student/faculty name &amp; book currently issued · Click "Accept Return" to check in</small>
+        </div>
+        <div class="card-body" id="admin-loans-container"></div>
+      </section>
+
+      <!-- 3. Book Acquisition Requests -->
+      <section class="card mb-xl" aria-labelledby="heading-book-acceptance">
+        <div class="card-header flex justify-between items-center" style="flex-wrap:wrap;gap:var(--space-sm)">
+          <div>
+            <span id="heading-book-acceptance">📥 New Book Acquisition Requests</span><br>
+            <small class="text-muted">Accepted &amp; rejected history auto-deletes after 32 hours</small>
+          </div>
+          <div class="flex gap-xs" id="request-filter-btns">
+            <button class="btn btn-sm btn-primary" data-filter="all">All</button>
+            <button class="btn btn-sm btn-outline" data-filter="pending">Pending</button>
+            <button class="btn btn-sm btn-outline" data-filter="approved">Approved</button>
+            <button class="btn btn-sm btn-outline" data-filter="rejected">Rejected</button>
+          </div>
+        </div>
+        <div class="card-body" id="admin-requests-container"></div>
+      </section>
+
+      <!-- 4. Pickup Time Slots Management -->
+      <section class="card mb-xl" aria-labelledby="heading-time-slots">
+        <div class="card-header flex justify-between items-center" style="flex-wrap:wrap;gap:var(--space-sm)">
+          <span id="heading-time-slots">🕒 Book Pickup Time Slots Management</span>
+          <button type="button" class="btn btn-sm btn-outline" onclick="Admin.resetTimeSlots()">↺ Reset Defaults</button>
+        </div>
+        <div class="card-body">
+          <form id="timeslot-form" class="mb-md" style="padding:var(--space-md);background:#f8fafc;border-radius:var(--radius-md);border:1px solid var(--border)">
+            <div class="flex gap-sm items-end" style="flex-wrap:wrap">
+              <div class="form-group" style="flex:2;min-width:220px;margin-bottom:0">
+                <label for="new-time-slot">Add Pickup Time Slot *</label>
+                <input type="text" id="new-time-slot" class="form-control" placeholder="e.g. 06:00 PM – 07:00 PM" required>
+              </div>
+              <button type="submit" class="btn btn-primary btn-sm">➕ Add Time Slot</button>
+            </div>
+          </form>
+          <div id="admin-timeslots-list"></div>
+        </div>
+      </section>
+
+      <div class="card-grid-2">
+        <!-- 3. Holiday Closures Management -->
+        <section class="card" aria-labelledby="heading-holidays">
+          <div class="card-header flex justify-between items-center">
+            <span id="heading-holidays">📅 Holiday Closures Management</span>
+            <small class="text-muted">Synced live to homepage</small>
+          </div>
+          <div class="card-body">
+            <!-- Add / Edit Holiday Form -->
+            <form id="holiday-form" class="mb-lg" style="padding:var(--space-md);background:#f8fafc;border-radius:var(--radius-md);border:1px solid var(--border)">
+              <input type="hidden" id="holiday-edit-index" value="-1">
+              <div class="flex gap-sm" style="flex-wrap:wrap">
+                <div class="form-group" style="flex:1;min-width:140px;margin-bottom:0">
+                  <label for="holiday-date">Date *</label>
+                  <input type="date" id="holiday-date" class="form-control" required>
+                </div>
+                <div class="form-group" style="flex:2;min-width:180px;margin-bottom:0">
+                  <label for="holiday-name">Holiday / Closure Name *</label>
+                  <input type="text" id="holiday-name" class="form-control" placeholder="e.g. Makar Sankranti" required>
+                </div>
+              </div>
+              <div class="flex gap-sm mt-md">
+                <button type="submit" id="holiday-submit-btn" class="btn btn-primary btn-sm">➕ Add Holiday</button>
+                <button type="button" id="holiday-cancel-btn" class="btn btn-outline btn-sm" style="display:none">Cancel Edit</button>
+              </div>
+            </form>
+
+            <!-- Holidays List -->
+            <div id="admin-holidays-list"></div>
+          </div>
+        </section>
+
+        <!-- 4. Add New Book to Catalog -->
+        <section class="card" aria-labelledby="heading-add-book">
+          <div class="card-header">
+            <span id="heading-add-book">📖 Add New Book to Catalog</span>
+          </div>
+          <div class="card-body">
+            <form id="admin-add-book-form" novalidate>
+              <div class="form-group">
+                <label for="new-book-title">Book Title *</label>
+                <input type="text" id="new-book-title" class="form-control" placeholder="e.g. Clean Code" required>
+              </div>
+              <div class="flex gap-sm" style="flex-wrap:wrap">
+                <div class="form-group" style="flex:1;min-width:160px">
+                  <label for="new-book-author">Author *</label>
+                  <input type="text" id="new-book-author" class="form-control" placeholder="e.g. Robert C. Martin" required>
+                </div>
+                <div class="form-group" style="flex:1;min-width:140px">
+                  <label for="new-book-isbn">ISBN</label>
+                  <input type="text" id="new-book-isbn" class="form-control" placeholder="978-0132350884">
+                </div>
+              </div>
+              <div class="flex gap-sm" style="flex-wrap:wrap">
+                <div class="form-group" style="flex:2;min-width:180px">
+                  <label for="new-book-dept">Department *</label>
+                  <select id="new-book-dept" class="form-control" required></select>
+                </div>
+                <div class="form-group" style="flex:1;min-width:90px">
+                  <label for="new-book-copies">Copies *</label>
+                  <input type="number" id="new-book-copies" class="form-control" value="3" min="1" max="100" required>
+                </div>
+                <div class="form-group" style="flex:1;min-width:90px">
+                  <label for="new-book-shelf">Shelf</label>
+                  <input type="text" id="new-book-shelf" class="form-control" placeholder="A1-09">
+                </div>
+              </div>
+              <button type="submit" class="btn btn-teal btn-block">➕ Add Book to Library Catalog</button>
+            </form>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <!-- Site Footer -->
+  <footer id="site-footer" class="site-footer"></footer>
+
+  <!-- Scripts -->
+  <script src="js/data.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/search.js"></script>
+  <script src="js/booking.js"></script>
+  <script src="js/main.js"></script>
+  <script src="js/admin.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      if (!Auth.requireAdmin()) return;
+
+      Main.init();
+      Admin.init();
+    });
+  </script>
+</body>
+</html>

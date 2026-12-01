@@ -13,7 +13,7 @@ const Search = (() => {
      Returns an array of matching book objects.
      ------------------------------------------------------------------ */
   function searchBooks(query, filters = {}) {
-    let results = [...LibraryData.books];
+    let results = [...(LibraryData.getBooks ? LibraryData.getBooks() : LibraryData.books)];
     const q = (query || '').trim().toLowerCase();
 
     /* 1. Text search — match title, author, ISBN, description */

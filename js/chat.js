@@ -23,7 +23,7 @@ const Chat = (() => {
         </div>
         <div class="chat-messages" id="chat-messages" aria-live="polite">
           <div class="chat-msg bot">
-            Hello! 👋 I'm the PIET Library assistant. Ask me about hours, borrowing, fines, Wi-Fi, printing, study rooms, or databases!
+            Hello! 👋 I'm the PIET Library assistant. Ask me about hours, borrowing, book requests, fines, Wi-Fi, printing, or databases!
           </div>
         </div>
         <div class="chat-input-row">

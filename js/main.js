@@ -28,6 +28,7 @@ const Main = (() => {
 
     const user = Auth.getCurrentUser();
     const isGuest = Auth.isGuest();
+    const isAdmin = Auth.isAdmin();
     const statusInfo = getLibraryStatus();
     const currentPage = getCurrentPageName();
 
@@ -38,6 +39,13 @@ const Main = (() => {
       { href: '#hours',       label: 'Hours',         id: 'hours' },
       { href: '#contact',     label: 'Contact',       id: 'contact' }
     ];
+
+    if (!isGuest) {
+      navLinks.push({ href: 'account.html', label: 'My Account', id: 'account' });
+    }
+    if (isAdmin) {
+      navLinks.push({ href: 'admin.html', label: '🛠️ Admin', id: 'admin' });
+    }
 
     const navHtml = navLinks.map(link => {
       const isActive = link.id === currentPage ? 'active' : '';
@@ -52,7 +60,9 @@ const Main = (() => {
       <div class="header-main">
         <div class="header-logo">
           <a href="index.html" aria-label="PIET Central Library Home">
-            <div class="logo-monogram" aria-hidden="true">PIET</div>
+            <div class="logo-monogram">
+              <img src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRWFd2VyyJKy5mLwyPygCW4X-0bZ1E_cBeBLq3E2naqDbXhMZfeDEmi2Dk&s=10" alt="PIET Central Library Logo">
+            </div>
             <div class="header-title">
               <span class="lib-name">PIET Central Library</span>
               <span class="tagline">NAAC A Grade Accredited | Affiliated to RTU</span>
@@ -64,7 +74,7 @@ const Main = (() => {
           ${navHtml}
         </nav>
 
-        <div class="header-search" role="search">
+        <div class="header-search" role="search" ${currentPage === 'admin' ? 'style="display:none"' : ''}>
           <span class="header-search-icon" aria-hidden="true">🔍</span>
           <input type="text" id="header-search-input" placeholder="Quick search..."
                  aria-label="Search the library catalog">
@@ -75,17 +85,21 @@ const Main = (() => {
           ${statusInfo.isOpen ? 'Open Now' : 'Closed'}
         </div>
 
+        ${!isAdmin && currentPage !== 'admin' ? `
         <button class="btn btn-sm btn-gold" onclick="Booking.openModal()" style="white-space:nowrap">
-          📅 Book Study Room
-        </button>
+          📚 Request a Book
+        </button>` : ''}
 
-        <div class="header-right">
+        <div class="header-right" style="flex-shrink:0">
           <div class="header-user">
             <div class="user-avatar" aria-hidden="true">${userInitial}</div>
-            <span class="user-name-text">${user ? Search.escapeHtml(user.name) : 'Guest'}</span>
+            <div class="flex flex-col" style="line-height:1.2">
+              <span class="user-name-text">${user ? Search.escapeHtml(user.name) : 'Guest'}</span>
+              ${isAdmin ? '<span class="badge badge-warning" style="font-size:0.65rem;padding:1px 6px;margin-top:2px">ADMIN</span>' : ''}
+            </div>
           </div>
-          <button class="btn btn-sm btn-outline-light" onclick="Auth.logout()" aria-label="Log out">
-            Logout
+          <button class="btn btn-sm btn-danger" onclick="Auth.logout()" aria-label="Log out" style="flex-shrink:0;white-space:nowrap">
+            🚪 Logout
           </button>
         </div>
 
@@ -100,8 +114,7 @@ const Main = (() => {
             ? 'index.html' + l.href : l.href;
           return `<a href="${href}">${l.label}</a>`;
         }).join('')}
-        ${!isGuest ? `<a href="account.html">My Account</a>` : ''}
-        <a href="#" onclick="Booking.openModal();return false;">📅 Book Study Room</a>
+        ${!isAdmin ? `<a href="#" onclick="Booking.openModal();return false;">📚 Request a Book</a>` : ''}
         <a href="#" onclick="Auth.logout();return false;">🚪 Logout (${user ? user.name : 'Guest'})</a>
       </nav>
     `;
@@ -232,6 +245,7 @@ const Main = (() => {
      ------------------------------------------------------------------ */
   function getCurrentPageName() {
     const path = window.location.pathname;
+    if (path.includes('admin')) return 'admin';
     if (path.includes('catalog')) return 'catalog';
     if (path.includes('account')) return 'account';
     if (path.includes('login')) return 'login';
@@ -357,7 +371,7 @@ const Main = (() => {
         <div class="card quick-card" onclick="document.getElementById('e-resources')?.scrollIntoView({behavior:'smooth'})">
           <div class="card-emoji">📡</div>
           <h4>Digital Databases</h4>
-          <p>Access IEEE, Springer, NPTEL, DELNET, J-Gate and more research databases.</p>
+          <p>Access IEEE, Springer, NPTEL, DELNET, J-GATE and more research databases.</p>
         </div>
         <div class="card quick-card" onclick="Main.openCitationGenerator()">
           <div class="card-emoji">📝</div>
@@ -421,15 +435,20 @@ const Main = (() => {
       </table>
     `;
 
-    /* Render holidays */
+    /* Render holidays dynamically */
     const holidayContainer = document.getElementById('holidays-list');
     if (holidayContainer) {
-      holidayContainer.innerHTML = LibraryData.holidays.map(h =>
-        `<div class="flex justify-between items-center" style="padding:var(--space-sm) 0;border-bottom:1px solid var(--border)">
-          <span>${h.name}</span>
-          <span class="badge badge-warning">${new Date(h.date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
-        </div>`
-      ).join('');
+      const holidays = LibraryData.getHolidays ? LibraryData.getHolidays() : LibraryData.holidays;
+      if (holidays.length === 0) {
+        holidayContainer.innerHTML = '<p class="text-muted">No upcoming holidays scheduled.</p>';
+      } else {
+        holidayContainer.innerHTML = holidays.map(h =>
+          `<div class="flex justify-between items-center" style="padding:var(--space-sm) 0;border-bottom:1px solid var(--border)">
+            <span><strong>${Search.escapeHtml(h.name)}</strong></span>
+            <span class="badge badge-warning">${new Date(h.date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
+          </div>`
+        ).join('');
+      }
     }
   }
 
@@ -443,7 +462,7 @@ const Main = (() => {
     container.innerHTML = LibraryData.staff.map(s => `
       <div class="card" style="padding:var(--space-lg)">
         <div class="flex items-center gap-md">
-          <div class="user-avatar" style="width:48px;height:48px;font-size:var(--text-lg);background:var(--accent-gold);color:var(--primary);flex-shrink:0">
+          <div class="user-avatar" style="width:48px;height:48px;font-size:var(--text-lg);background:linear-gradient(135deg, #0284c7 0%, #0369a1 100%);color:#ffffff;box-shadow:0 4px 10px rgba(2, 132, 199, 0.25);flex-shrink:0">
             ${s.name.charAt(0)}
           </div>
           <div>

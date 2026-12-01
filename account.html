@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>My Account — PIET Central Library</title>
+  <link rel="icon" href="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRWFd2VyyJKy5mLwyPygCW4X-0bZ1E_cBeBLq3E2naqDbXhMZfeDEmi2Dk&s=10">
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/layout.css">
   <link rel="stylesheet" href="css/components.css">
@@ -16,13 +17,27 @@
 
   <main id="main-content" class="page-body">
     <div class="container">
-      <div class="mb-lg">
-        <h1>Patron Account</h1>
-        <p class="text-muted" style="margin: 0;">Manage your active book loans, renewals, reservations, and borrowing requests</p>
+      <div class="flex justify-between items-center mb-lg" style="flex-wrap:wrap;gap:var(--space-md)">
+        <div>
+          <span id="account-role-badge" class="badge badge-primary" style="margin-bottom:6px">👤 PATRON ACCOUNT</span>
+          <h1 style="margin:0">My Account</h1>
+          <p id="account-user-subtitle" class="text-muted" style="margin:0;">Manage your active book loans, renewals, reservations, and borrowing requests</p>
+        </div>
+        <div class="flex gap-sm" style="flex-wrap:wrap">
+          <a href="index.html" class="btn btn-outline">🏠 Home</a>
+          <a href="catalog.html" class="btn btn-primary">📚 Browse Catalog</a>
+          <a id="account-admin-link" href="admin.html" class="btn btn-gold" style="display:none">🛡️ Admin Panel</a>
+          <button type="button" class="btn btn-danger" onclick="Auth.logout()">🚪 Logout</button>
+        </div>
       </div>
 
-      <!-- Account Statistics Overview -->
-      <div id="account-stats" class="account-stats" aria-label="Account summary numbers"></div>
+      <!-- Admin Profile Panel (shown only for Admin — no book-booking UI) -->
+      <div id="admin-account-panel" style="display:none"></div>
+
+      <!-- Patron Sections (shown for Student & Faculty accounts only) -->
+      <div id="patron-account-sections">
+        <!-- Account Statistics Overview -->
+        <div id="account-stats" class="account-stats" aria-label="Account summary numbers"></div>
 
       <!-- Currently Borrowed Books -->
       <section class="card mb-xl">
@@ -31,6 +46,15 @@
           <small class="text-muted">Overdue fine: ₹2/day</small>
         </div>
         <div class="card-body" id="borrowed-books"></div>
+      </section>
+
+      <!-- Scheduled Book Borrow Requests -->
+      <section class="card mb-xl">
+        <div class="card-header flex justify-between items-center">
+          <span>📅 My Book Pickup Requests</span>
+          <button type="button" class="btn btn-sm btn-gold" onclick="Booking.openModal()">+ Request a Book</button>
+        </div>
+        <div class="card-body" id="my-borrow-requests"></div>
       </section>
 
       <!-- Active Reservations -->
@@ -73,6 +97,7 @@
             </form>
           </div>
         </section>
+      </div>
       </div>
     </div>
   </main>
