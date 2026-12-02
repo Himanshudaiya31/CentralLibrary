@@ -13,7 +13,7 @@ Official responsive web portal for the **PIET Central Library** at **Poornima In
 
 Simply double-click or open **`login.html`** in any modern web browser:
 ```
-[D:\projectforwebd\login.html](https://centrallibrary.vercel.app/)
+https://centrallibrary.vercel.app/
 ```
 
 Or open in Chrome, Edge, Firefox, or Safari. It runs immediately on any device, whether downloaded from Google Drive or copied to a USB drive.
